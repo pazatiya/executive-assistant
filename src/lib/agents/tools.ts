@@ -45,6 +45,8 @@ export interface ToolRunResult {
   // handling this customer right now" and never auto-reply over them (see
   // ownerHandledRecently in message-responder.ts).
   target?: string;
+  /** Extra structured facts stored on the activity log row (e.g. web search query count). */
+  metadata?: Record<string, unknown>;
 }
 
 type ToolFn = (ctx: AgentContext, input: Record<string, unknown>) => Promise<ToolRunResult>;
@@ -629,9 +631,11 @@ const web_search: ToolFn = async (_ctx, input) => {
     const r = await webSearch(query);
     return {
       ok: true,
-      summary: `חיפוש באינטרנט: "${query.slice(0, 80)}" (${r.sources.length} מקורות)`,
+      summary: `חיפוש באינטרנט: "${query.slice(0, 80)}" (${r.queries.length} שאילתות, ${r.sources.length} מקורות)`,
       data: { notice: WEB_CONTENT_NOTICE, answer: r.answer, sources: r.sources },
       agent: "research",
+      // billed by Google per search query performed — record the real number
+      metadata: { queryCount: r.queries.length, queries: r.queries.slice(0, 10) },
     };
   } catch (e) {
     return { ok: false, summary: `החיפוש נכשל: ${e instanceof Error ? e.message : String(e)}`, agent: "research" };
@@ -698,6 +702,7 @@ export async function runTool(name: string, ctx: AgentContext, input: Record<str
       target: res.target ?? null,
       result: res.ok ? "success" : "failure",
       autoExecuted: true,
+      metadata: res.metadata,
     });
     return res;
   } catch (e) {

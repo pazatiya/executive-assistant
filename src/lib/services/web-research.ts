@@ -24,6 +24,8 @@ export const WEB_CONTENT_NOTICE =
 /* ───────────────────────────── search ───────────────────────────── */
 
 export interface WebSearchResult {
+  /** The search queries Google actually ran for this request (billing unit). */
+  queries: string[];
   answer: string;
   sources: { title: string; url: string }[];
 }
@@ -41,6 +43,19 @@ export async function searchBudget(): Promise<{ used: number; cap: number; left:
     .where(and(eq(activityLogs.tool, "web_search"), eq(activityLogs.result, "success"), gte(activityLogs.createdAt, since)));
   const cap = env.webSearchDailyCap;
   return { used: rows.length, cap, left: Math.max(0, cap - rows.length) };
+}
+
+/** Month-to-date usage vs Google's free allowance, from the activity log. */
+export const GOOGLE_FREE_SEARCHES_PER_MONTH = 5000;
+export async function searchUsageThisMonth(): Promise<{ requests: number; queries: number; free: number }> {
+  const d = new Date();
+  const since = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+  const rows = await db
+    .select({ metadata: activityLogs.metadata })
+    .from(activityLogs)
+    .where(and(eq(activityLogs.tool, "web_search"), eq(activityLogs.result, "success"), gte(activityLogs.createdAt, since)));
+  const queries = rows.reduce((n, r) => n + (Number((r.metadata as { queryCount?: number })?.queryCount) || 1), 0);
+  return { requests: rows.length, queries, free: GOOGLE_FREE_SEARCHES_PER_MONTH };
 }
 
 export async function webSearch(query: string): Promise<WebSearchResult> {
@@ -79,7 +94,7 @@ export async function webSearch(query: string): Promise<WebSearchResult> {
     const data = (await res.json()) as {
       candidates?: {
         content?: { parts?: { text?: string }[] };
-        groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] };
+        groundingMetadata?: { webSearchQueries?: string[]; groundingChunks?: { web?: { uri?: string; title?: string } }[] };
       }[];
     };
     const cand = data.candidates?.[0];
@@ -94,7 +109,9 @@ export async function webSearch(query: string): Promise<WebSearchResult> {
       }
     }
     if (!answer) throw new Error("החיפוש לא החזיר תשובה");
-    return { answer: answer.slice(0, 6000), sources: sources.slice(0, 8) };
+    // if Google reports no queries but did ground, count at least 1 (it was billed)
+    const queries = (cand?.groundingMetadata?.webSearchQueries ?? []).map(String);
+    return { queries: queries.length ? queries : sources.length ? ["(לא דווח)"] : [], answer: answer.slice(0, 6000), sources: sources.slice(0, 8) };
   } catch (e) {
     if (e instanceof Error && e.name === "AbortError") throw new Error("החיפוש לקח יותר מדי זמן");
     throw e;

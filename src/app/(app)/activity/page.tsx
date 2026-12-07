@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { loadAppContext } from "@/lib/app-context";
 import { listActivity } from "@/lib/services/activity";
 import { formatDateTime } from "@/lib/utils";
+import { searchUsageThisMonth } from "@/lib/services/web-research";
 import { listBackgroundTasks } from "@/lib/services/background-tasks";
 import { StopBackgroundButton } from "@/components/tasks/stop-background-button";
 
@@ -15,6 +16,7 @@ export default async function ActivityPage() {
   const { user } = await loadAppContext();
   const logs = await listActivity(user.id, { limit: 300 });
   const bg = await listBackgroundTasks(user.id, { limit: 15 });
+  const usage = await searchUsageThisMonth().catch(() => null);
 
   return (
     <>
@@ -23,6 +25,13 @@ export default async function ActivityPage() {
         description="יומן audit מלא: כל פעולה, מי ביצע, האם אוטומטית, סיכון, סטטוס אישור ותוצאה."
       />
       <PageBody>
+        {usage && usage.requests > 0 && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            חיפושי אינטרנט החודש: {usage.queries.toLocaleString("he-IL")} שאילתות מתוך {usage.free.toLocaleString("he-IL")} חינמיות
+            ({usage.requests} בקשות
+            {usage.requests > 0 ? `, בממוצע ${(usage.queries / usage.requests).toFixed(1)} שאילתות לבקשה` : ""}).
+          </p>
+        )}
         {bg.length > 0 && (
           <Card className="mb-4 p-4">
             <h2 className="mb-3 text-sm font-bold">משימות ברקע</h2>

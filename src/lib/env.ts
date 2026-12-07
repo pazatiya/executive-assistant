@@ -29,7 +29,7 @@ export const env = {
   aiFastModel: get("AI_FAST_MODEL", "claude-haiku-4-5-20251001"),
   googleModel: get("GOOGLE_MODEL", "gemini-2.0-flash"),
   // max successful web searches per rolling 24h (each one is billed by Google)
-  webSearchDailyCap: Math.max(0, Number(get("WEB_SEARCH_DAILY_CAP", "20")) || 0),
+  webSearchDailyCap: Math.max(0, Number(get("WEB_SEARCH_DAILY_CAP", "30")) || 0),
   openaiModel: get("OPENAI_MODEL", "gpt-4o"),
 
   // Google OAuth (Gmail / Calendar / Drive connectors)
