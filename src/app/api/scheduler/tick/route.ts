@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { processDueReminders } from "@/lib/services/reminders";
 import { runDueBriefs } from "@/lib/services/scheduler";
 import { runAppointmentReminders } from "@/lib/services/appointment-reminders";
+import { runDueBackgroundTasks } from "@/lib/services/background-tasks";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -30,6 +31,11 @@ export async function POST(req: Request) {
   // ?resend=morning|eod — re-send that brief now, ignoring the "already sent" guard
   const resend = new URL(req.url).searchParams.get("resend");
   const forceKind = resend === "morning" || resend === "eod" ? resend : undefined;
+
+  // Background tasks can take over a minute per step — start them without
+  // holding the cron request open (Render runs a long-lived node process, so
+  // the work continues after the response; a guard stops overlapping runs).
+  void runDueBackgroundTasks().catch((e) => console.error(`[tick] background tasks: ${String(e)}`));
 
   const [reminders, briefs, appts] = await Promise.all([
     processDueReminders().catch((e) => ({ error: String(e) })),

@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { loadAppContext } from "@/lib/app-context";
 import { listActivity } from "@/lib/services/activity";
 import { formatDateTime } from "@/lib/utils";
+import { listBackgroundTasks } from "@/lib/services/background-tasks";
+import { StopBackgroundButton } from "@/components/tasks/stop-background-button";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,7 @@ const RESULT: Record<string, string> = { success: "הצלחה", failure: "כשל
 export default async function ActivityPage() {
   const { user } = await loadAppContext();
   const logs = await listActivity(user.id, { limit: 300 });
+  const bg = await listBackgroundTasks(user.id, { limit: 15 });
 
   return (
     <>
@@ -20,6 +23,44 @@ export default async function ActivityPage() {
         description="יומן audit מלא: כל פעולה, מי ביצע, האם אוטומטית, סיכון, סטטוס אישור ותוצאה."
       />
       <PageBody>
+        {bg.length > 0 && (
+          <Card className="mb-4 p-4">
+            <h2 className="mb-3 text-sm font-bold">משימות ברקע</h2>
+            <div className="divide-y">
+              {bg.map((t) => {
+                const done = t.plan.filter((p) => p.status === "done").length;
+                const running = t.status === "in_progress";
+                return (
+                  <div key={t.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{t.title}</span>
+                        <span
+                          className={
+                            running
+                              ? "text-xs text-warning"
+                              : t.status === "completed"
+                                ? "text-xs text-success"
+                                : "text-xs text-destructive"
+                          }
+                        >
+                          {running ? "רצה כעת" : t.status === "completed" ? "הושלמה" : "נעצרה / נכשלה"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          שלב {Math.min(done + (running ? 1 : 0), t.plan.length)}/{t.plan.length} · {formatDateTime(t.updatedAt)}
+                        </span>
+                      </div>
+                      {t.outcome && (
+                        <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{t.outcome.slice(0, 600)}</p>
+                      )}
+                    </div>
+                    {running && <StopBackgroundButton taskId={t.id} />}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
         <Card className="overflow-hidden">
           <div className="max-h-[calc(100vh-220px)] overflow-auto">
             <table className="min-w-[760px] w-full text-sm">

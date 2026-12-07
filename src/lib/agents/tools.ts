@@ -605,9 +605,26 @@ const save_contact: ToolFn = async (ctx, input) => {
   return { ok: true, summary: `נשמר איש קשר: ${c.name}${phone ? ` (${phone})` : ""}`, target: c.id, agent: "task" };
 };
 
+const start_background_task: ToolFn = async (ctx, input) => {
+  const title = String(input.title ?? "").trim();
+  const goal = String(input.goal ?? "").trim();
+  if (!title || !goal) return { ok: false, summary: "צריך כותרת ומטרה ברורה למשימת רקע" };
+  const steps = Array.isArray(input.steps) ? input.steps.map(String) : undefined;
+  const { startBackgroundTask } = await import("@/lib/services/background-tasks");
+  const t = await startBackgroundTask(ctx, { title, goal, steps });
+  return {
+    ok: true,
+    summary: `משימת רקע התחילה: ${t.title} (תרוץ בשלבים, בכל כמה דקות, ואדווח כשאסיים)`,
+    taskId: t.id,
+    target: t.id,
+    agent: "task",
+  };
+};
+
 /* ────────────────────────── registry + schemas ────────────────────────── */
 
 export const TOOLS: Record<string, ToolFn> = {
+  start_background_task,
   reach_out_to_customer,
   message_customer,
   find_contact,
@@ -823,6 +840,20 @@ export const TOOL_SCHEMAS: ToolSchema[] = [
         caption: { type: "string" },
       },
       required: ["messageId"],
+    },
+  },
+  {
+    name: "start_background_task",
+    description:
+      "מתחיל משימה ארוכה שרצה ברקע בשלבים (כל כמה דקות) ומדווחת בסוף: מחקר, ניתוח, איסוף נתונים, הכנת דוח/סיכום שלא ניתן לסיים בתשובה אחת. במצב רקע העבודה היא קריאה-בלבד — לא שולחת הודעות ולא מבצעת פעולות; המלצות לפעולה יופיעו בדוח. לא לשימוש לבקשה פשוטה שאפשר לענות עליה מיד.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "שם קצר למשימה" },
+        goal: { type: "string", description: "המטרה במלואה: מה לבדוק/להכין ומה נחשב לתוצאה טובה" },
+        steps: { type: "array", items: { type: "string" }, description: "שלבי עבודה קונקרטיים (עד 8). אם ריק — שלב אחד לפי המטרה" },
+      },
+      required: ["title", "goal"],
     },
   },
   {
