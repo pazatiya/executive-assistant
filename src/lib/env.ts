@@ -98,6 +98,7 @@ export const env = {
 
   // scheduler / cron auth (Stage 4)
   cronSecret: get("CRON_SECRET"),
+  plannerSecret: get("PLANNER_SHARED_SECRET"), // DALOR PLANNER → reminders door (separate from CRON_SECRET)
 
   // app
   appUrl: get("APP_URL", "http://localhost:4310"),

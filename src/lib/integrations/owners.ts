@@ -56,3 +56,8 @@ export async function ownerNumberForUserId(userId: string): Promise<string | nul
   if (!u) return null;
   return parseOwners().find((e) => e.email === u.email)?.number ?? null;
 }
+
+/** Every owner (email + WhatsApp number) — used for reminders that go to both Yair and Paz. */
+export function listOwners(): { email: string; number: string }[] {
+  return parseOwners();
+}
